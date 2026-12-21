@@ -1,45 +1,66 @@
-# mdserve - Serve Markdown
+# mdserve
 
-A simple markdown renderer written in Go.
-
-## Features
-
-- Live reloading [<sup>\[1\]</sup>](#credits)
-- GitHub Flavored Markdown (GFM) support [<sup>\[2\]</sup>](#credits)
-- GitHub-style light and dark themes [<sup>\[3\]</sup>](#credits)
-- Syntax highlighting support [<sup>\[4\]</sup>](#credits)
-- Mermaid diagrams in fenced `mermaid` code blocks [<sup>\[5\]</sup>](#credits)
-- Offline previews from the first run
-- Zero configuration
-
-It renders your Markdown file to the browser, nothing more, nothing less.
+Preview Markdown in your browser from a single Go binary. The preview updates
+when you save the document, including when an editor replaces the file.
 
 ## Usage
 
 ```text
-mdserve [-theme=auto|light|dark] <file.md>
+mdserve [options] [file.md | directory]
 ```
-
-The default theme is `auto`, which follows your browser's color scheme.
-Use `-theme=light` or `-theme=dark` to override it.
 
 ```bash
-mdserve README.md
-mdserve -theme=dark README.md
+mdserve
+mdserve -theme=dark notes.md
+mdserve -no-open -port=0 docs/
 ```
 
-mdserve listens only on `127.0.0.1:6942` and opens the preview in your default browser.
-If the browser doesn't open, visit [http://127.0.0.1:6942](http://127.0.0.1:6942).
-Press `Ctrl+C` to stop the server.
+With no path, mdserve opens `README.md` in the current directory. Pass a
+directory to open its `README.md`, or a file ending in `.md` or `.markdown`.
+Put options before the path.
 
-The binary includes all three stylesheets and Mermaid. Your browser loads
-Mermaid locally only when the document contains a Mermaid diagram. Remote
-images and other external resources linked in the document still need a
-network connection.
+| Option | Effect |
+| --- | --- |
+| `-theme=auto` | Follow your browser's color scheme. Use `light` or `dark` to override it. |
+| `-port=6942` | Choose a loopback port. Use `0` to pick an available one. |
+| `-no-open` | Skip launching a browser. |
+| `-licenses` | Print bundled asset licenses and notices. |
+| `-version` | Print the build version and exit. |
+| `-help` | Show usage and examples. |
 
-Only preview Markdown files you trust. mdserve renders raw HTML and serves files
-from the Markdown file's directory, including hidden files. Symlinks can point
-outside that directory.
+The server prints its URL to stdout and diagnostics to stderr. The default URL
+is [http://127.0.0.1:6942](http://127.0.0.1:6942). Press Ctrl+C to stop it.
+
+## Preview features
+
+- GitHub Flavored Markdown tables, task lists, strikethrough and autolinks.
+- GitHub-style alerts (`[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`,
+  `[!CAUTION]`), footnotes, definition lists and Unicode heading anchors.
+- Relative links such as `[Setup](docs/setup.md#install)` open another preview.
+  Nested pages resolve links and images from their own directory. The browser's
+  Back button returns to the previous page.
+- Syntax highlighting for named languages in the Highlight.js common bundle.
+  Unknown languages and code blocks over 100,000 characters stay plain.
+- Fenced `mermaid` blocks render as static images in the browser. Diagram
+  links are inactive. Invalid diagrams keep their source visible.
+- Embedded styles, highlighting and Mermaid work offline. Live reload uses
+  server-sent events. Each open page watches its own Markdown file.
+
+## Local access and limits
+
+The server listens only on IPv4 loopback. It has no login. Other local
+processes can read **any supported file** under the starting document's
+directory while the server runs, even files without incoming links.
+Choose a directory containing only material you want to preview.
+
+Markdown files are limited to 8 MiB each. Local images may be PNG, JPEG,
+GIF or WebP. Hidden path components, symlinks within the preview directory,
+directory listings and other file types are blocked. Keep relative links
+inside this directory. Start from a common parent if you need sibling folders.
+
+Raw HTML is suppressed. The preview blocks remote images and external
+scripts. Ordinary web links still open when followed. Mermaid runs in a
+sandboxed frame and the page displays the result as an image.
 
 ## Installation
 
@@ -67,8 +88,6 @@ source ~/.zshrc
 # or
 
 source ~/.bashrc
-
-# or etc.
 ```
 
 2. **Windows**
@@ -97,10 +116,13 @@ cd mdserve
 2. Build the project:
 
 ```bash
-go build .
+make build
 ```
 
-This will generate a `mdserve` (or `mdserve.exe` on Windows) binary in the current directory.
+This builds a compact `mdserve` binary (`mdserve.exe` on Windows) without
+debug symbols or HTTP/2. The module recommends Go 1.27.5. Use `go build .`
+for a normal development build. Run `make check` for formatting, vet and
+race-enabled tests.
 
 3. (Optional) Move the binary to your `$PATH`
 
@@ -118,19 +140,22 @@ move mdserve.exe %USERPROFILE%\bin
 
 > NOTE: Make sure `%USERPROFILE%\bin` is added to your `PATH`.
 
-## Credits
+## Dependencies and assets
 
-1. [fsnotify](https://github.com/fsnotify/fsnotify)
-2. [goldmark](https://github.com/yuin/goldmark)
-3. [github-markdown-css](https://github.com/sindresorhus/github-markdown-css)
-4. [chroma](https://github.com/alecthomas/chroma)
-5. [goldmark/mermaid](https://pkg.go.dev/go.abhg.dev/goldmark/mermaid)
+[Goldmark](https://github.com/yuin/goldmark) renders Markdown and
+[fsnotify](https://github.com/fsnotify/fsnotify) watches the filesystem.
 
-The [assets](assets/) directory contains the stylesheets from
-[github-markdown-css 5.8.1](https://www.npmjs.com/package/github-markdown-css/v/5.8.1)
-and `dist/mermaid.min.js` from [Mermaid 13.0.0](https://www.npmjs.com/package/mermaid/v/13.0.0),
-along with their licenses and third-party notices.
+The [assets](assets/) directory includes upstream files, licenses and notices.
+
+- [github-markdown-css 5.8.1](https://www.npmjs.com/package/github-markdown-css/v/5.8.1)
+  provides the three page stylesheets.
+- [Highlight.js 11.13.0](https://www.npmjs.com/package/@highlightjs/cdn-assets/v/11.13.0)
+  provides the common browser bundle and GitHub light and dark themes.
+- [Mermaid 13.0.0](https://www.npmjs.com/package/mermaid/v/13.0.0) provides
+  `dist/mermaid.min.js`. The binary embeds only its gzip copy. Regenerate it
+  after changing the upstream file with
+  `gzip -9nc assets/mermaid.min.js > assets/mermaid.min.js.gz`.
 
 ## License
 
-See [LICENSE](LICENSE)
+See [LICENSE](LICENSE).
