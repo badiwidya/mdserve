@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/parser"
 )
 
 //go:embed preview.html
@@ -34,7 +35,8 @@ func (a *appState) reload(filePath string) error {
 	}
 
 	var buf bytes.Buffer
-	if err := a.mdEngine.Convert(content, &buf); err != nil {
+	ctx := parser.NewContext(parser.WithIDs(headingIDs{}))
+	if err := a.mdEngine.Convert(content, &buf, parser.WithContext(ctx)); err != nil {
 		return fmt.Errorf("failed to parse markdown: %w", err)
 	}
 
