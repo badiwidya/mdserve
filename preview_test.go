@@ -40,12 +40,16 @@ func TestPreviewReload(t *testing.T) {
 		if err := app.reload(file); err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(get(root, "/"), "<strong>"+text+"</strong>") {
+		page := get(root, "/")
+		if !strings.Contains(page, "<strong>"+text+"</strong>") {
 			t.Errorf("preview missing rendered text %q", text)
 		}
 		next := get(app.handlePing, "/ping")
 		if next == "" || next == version {
 			t.Errorf("expected a new version after reload, got %q", next)
+		}
+		if !strings.Contains(page, `"`+next+`"`) {
+			t.Errorf("preview missing version string %q from /ping", next)
 		}
 		version = next
 	}

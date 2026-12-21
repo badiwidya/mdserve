@@ -68,10 +68,12 @@ func (a *appState) handleRoot(fs http.Handler) http.HandlerFunc {
 			if a.tmpl != nil {
 				a.tmpl.Execute(w, struct {
 					Content     template.HTML
+					Version     string
 					InjectedCSS template.CSS
 					ThemeSuffix string
 				}{
 					Content:     a.renderedHTML,
+					Version:     a.version,
 					InjectedCSS: a.injectedCSS,
 					ThemeSuffix: a.themeSuffix,
 				})

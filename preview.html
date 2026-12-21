@@ -11,17 +11,15 @@
 	{{ .InjectedCSS }}
 </style>
 <script>
-	window._version = "";
+	const pageVersion = {{ .Version }};
 	setInterval(() => {
 		fetch("/ping")
 			.then(r => r.text())
-			.then(v => {
-				if (window._version === '') {
-					window._version = v;
-				} else if (v !== window._version) {
+			.then(version => {
+				if (version !== pageVersion) {
 					location.reload();
 				}
-			})
+			});
 	}, 1000);
 </script>
 </head>
