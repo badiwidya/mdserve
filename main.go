@@ -25,7 +25,7 @@ import (
 	"go.abhg.dev/goldmark/mermaid"
 )
 
-const htmlTemplate = `
+const htmlTemplate = `<!doctype html>
 <html>
 <head>
 <title>Markdown Renderer</title>
@@ -176,26 +176,30 @@ func (a *appState) handleRoot(fs http.Handler) http.HandlerFunc {
 }
 
 func resolveTheme(prefTheme string) (template.CSS, string) {
-	var customCSS, themeSuffix, chromaCSS string
+	const light = `:root { color-scheme: light; }
+body { color: #1f2328; background-color: #ffffff; }
+`
+	const dark = `:root { color-scheme: dark; }
+body { color: #f0f6fc; background-color: #0d1117; }
+`
 
 	switch prefTheme {
 	case "light":
-		themeSuffix = "-light"
-		chromaCSS = getChromaCSS("github")
+		return template.CSS(light + getChromaCSS("github")), "-light"
 	case "dark":
-		themeSuffix = "-dark"
-		chromaCSS = getChromaCSS("github-dark")
+		return template.CSS(dark + getChromaCSS("github-dark")), "-dark"
 	default:
-		customCSS = `
-	@media (prefers-color-scheme: dark) {
-		body { background-color: #0d1117 }
-	}`
-		lightCode := getChromaCSS("github")
-		darkCode := getChromaCSS("github-dark")
-		chromaCSS = fmt.Sprintf("%s\n@media (prefers-color-scheme: dark) {\n%s\n}", lightCode, darkCode)
+		// Chroma omits inherited colors, so neither palette can be global.
+		lightCSS := light + getChromaCSS("github")
+		darkCSS := dark + getChromaCSS("github-dark")
+		css := fmt.Sprintf(`@media (prefers-color-scheme: light) {
+%s
+}
+@media (prefers-color-scheme: dark) {
+%s
+}`, lightCSS, darkCSS)
+		return template.CSS(css), ""
 	}
-
-	return template.CSS(customCSS + "\n" + chromaCSS), themeSuffix
 }
 
 func getChromaCSS(themeName string) string {
