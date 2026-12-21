@@ -85,3 +85,20 @@ func TestReloadRejectsFileReplacement(t *testing.T) {
 		t.Errorf("expected CLI symlink diagnostic, got %v", err)
 	}
 }
+
+func TestRemoteImagePolicy(t *testing.T) {
+	app := testApp(t, t.TempDir())
+	policy := func() string {
+		w := httptest.NewRecorder()
+		app.handler().ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
+		return w.Header().Get("Content-Security-Policy")
+	}
+	local := policy()
+	if !strings.Contains(local, "img-src 'self' data:;") {
+		t.Fatalf("unexpected default policy %q", local)
+	}
+	app.remoteImages = true
+	if got, want := policy(), strings.Replace(local, "img-src 'self' data:;", "img-src 'self' data: http: https:;", 1); got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

@@ -22,12 +22,13 @@ var htmlTemplate string
 var pageTemplate = template.Must(template.New("index").Parse(htmlTemplate))
 
 type appState struct {
-	reloadMu    sync.Mutex
-	root        *os.Root
-	allowedHost string
-	themeSuffix string
-	injectedCSS template.CSS
-	mdEngine    goldmark.Markdown
+	reloadMu     sync.Mutex
+	root         *os.Root
+	allowedHost  string
+	remoteImages bool
+	themeSuffix  string
+	injectedCSS  template.CSS
+	mdEngine     goldmark.Markdown
 
 	mu      sync.RWMutex
 	page    []byte

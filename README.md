@@ -24,6 +24,7 @@ Put options before the path.
 | `-theme=auto` | Follow your browser's color scheme. Use `light` or `dark` to override it. |
 | `-port=6419` | Choose a loopback port. Use `0` to pick an available one. |
 | `-open` | Open the preview in your default browser. |
+| `-remote-images` | Allow the browser to load remote HTTP and HTTPS images. |
 | `-licenses` | Print bundled asset licenses and notices. |
 | `-version` | Print the build version and exit. |
 | `-help` | Show usage and examples. |
@@ -54,14 +55,19 @@ processes can read **any supported file** under the starting document's
 directory while the server runs, even files without incoming links.
 Choose a directory containing only material you want to preview.
 
-Markdown files are limited to 8 MiB each. Local images may be PNG, JPEG,
+Markdown files are limited to 20 MiB each. Local images may be PNG, JPEG,
 GIF or WebP. Hidden path components, symlinks within the preview directory,
 directory listings and other file types are blocked. Keep relative links
 inside this directory. Start from a common parent if you need sibling folders.
 
-Raw HTML is suppressed. The preview blocks remote images and external
-scripts. Ordinary web links still open when followed. Mermaid runs in a
-sandboxed frame and the page displays the result as an image.
+The preview keeps selected HTML tags such as `<details>`, `<summary>`, `<kbd>`,
+`<mark>`, `<sub>`, `<sup>`, `<br>`, `<a>` and `<img>`. Scripts, inline styles
+and event handlers are blocked. Mermaid runs in a sandboxed frame and the
+page displays the result as an image.
+
+Remote images are blocked by default. With `-remote-images`, the browser
+contacts image hosts directly for both Markdown and HTML images. Only use
+this option with trusted documents. Ordinary web links work either way.
 
 ## Installation
 
@@ -121,9 +127,9 @@ make build
 ```
 
 This builds a compact `mdserve` binary (`mdserve.exe` on Windows) without
-debug symbols or HTTP/2. The module recommends Go 1.27.5. Use `go build .`
-for a normal development build. Run `make check` for formatting, vet and
-race-enabled tests.
+debug symbols or HTTP/2. The module requires Go 1.26 and recommends Go 1.27.5.
+Use `go build .` for a normal development build. Run `make check` for
+formatting, vet and race-enabled tests.
 
 3. (Optional) Move the binary to your `$PATH`
 
@@ -143,8 +149,9 @@ move mdserve.exe %USERPROFILE%\bin
 
 ## Dependencies and assets
 
-[Goldmark](https://github.com/yuin/goldmark) renders Markdown and
-[fsnotify](https://github.com/fsnotify/fsnotify) watches the filesystem.
+[Goldmark](https://github.com/yuin/goldmark) renders Markdown,
+[x/net/html](https://pkg.go.dev/golang.org/x/net/html) tokenizes raw HTML,
+and [fsnotify](https://github.com/fsnotify/fsnotify) watches the filesystem.
 
 The [assets](assets/) directory includes upstream files, licenses and notices.
 

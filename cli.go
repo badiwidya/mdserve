@@ -12,12 +12,14 @@ import (
 )
 
 type serverOptions struct {
-	port int
-	open bool
+	port         int
+	open         bool
+	remoteImages bool
 }
 
 func (opts *serverOptions) registerFlags(flags *flag.FlagSet) {
 	flags.IntVar(&opts.port, "port", 6419, "listen on this loopback port (0 picks a free port)")
+	flags.BoolVar(&opts.remoteImages, "remote-images", false, "allow the browser to load remote HTTP and HTTPS images")
 	flags.BoolVar(&opts.open, "open", false, "open the preview in your default browser")
 }
 
@@ -85,7 +87,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintln(stderr, "mdserve:", err)
 		return 1
 	}
-	app := &appState{themeSuffix: suffix, injectedCSS: css}
+	app := &appState{themeSuffix: suffix, injectedCSS: css, remoteImages: opts.remoteImages}
 	if err := serve(file, app, opts, stdout, stderr); err != nil {
 		_, _ = fmt.Fprintln(stderr, "mdserve:", err)
 		return 1

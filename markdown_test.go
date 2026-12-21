@@ -72,3 +72,26 @@ func TestMermaidSourceEscaped(t *testing.T) {
 		t.Errorf("unexpected diagram HTML %s", html)
 	}
 }
+
+func TestSelectiveHTML(t *testing.T) {
+	body := renderMarkdown(t, `Press <kbd onclick="bad()">K</kbd><br>H<sub>2</sub>O
+
+<details open style="display:none"><summary>More</summary>
+<mark>A &amp; B</mark> <a href="docs/a.md" target="_blank">Next</a>
+<img src="https://example.org/a.png" alt="a&quot;b" width="30" height="10px" srcset="bad">
+</details>
+
+<iframe src="bad"></iframe><svg onload="bad()"></svg>
+<a href="java&#115;cript:bad">Bad</a><img src="data:text/html,bad">
+`)
+	for _, want := range []string{"<kbd>K</kbd><br>H<sub>2</sub>O", `<details open=""><summary>More</summary>`, `<mark>A &amp; B</mark> <a href="docs/a.md">Next</a>`, `<img src="https://example.org/a.png" alt="a&#34;b" width="30">`, "</details>"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("missing %q in %s", want, body)
+		}
+	}
+	for _, bad := range []string{"<iframe", "<svg", "onload", "onclick", "style=", "srcset", "javascript:", "data:"} {
+		if strings.Contains(body, bad) {
+			t.Errorf("found %q in %s", bad, body)
+		}
+	}
+}

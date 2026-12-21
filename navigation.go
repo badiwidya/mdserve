@@ -10,9 +10,9 @@ import (
 	"strings"
 )
 
-const maxMarkdownSize = 8 << 20
+const maxMarkdownSize = 20 << 20
 
-var errMarkdownTooLarge = errors.New("markdown file exceeds 8 MiB")
+var errMarkdownTooLarge = errors.New("markdown file exceeds 20 MiB")
 
 func readMarkdown(file *os.File, info os.FileInfo) ([]byte, error) {
 	if info.Size() > maxMarkdownSize {

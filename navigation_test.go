@@ -97,14 +97,25 @@ func TestPreviewRejectsSymlinks(t *testing.T) {
 	}
 }
 
-func TestOversizedMarkdown(t *testing.T) {
+func TestMarkdownSizeLimit(t *testing.T) {
 	dir := t.TempDir()
 	f, err := os.Create(filepath.Join(dir, "large.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = f.Close() }()
-	if err := f.Truncate(maxMarkdownSize + 1); err != nil {
+	const limit = 20 << 20
+	if err := f.Truncate(limit); err != nil {
+		t.Fatal(err)
+	}
+	info, err := f.Stat()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readMarkdown(f, info); err != nil {
+		t.Fatalf("at 20 MiB: %v", err)
+	}
+	if err := f.Truncate(limit + 1); err != nil {
 		t.Fatal(err)
 	}
 	app := testApp(t, dir)
