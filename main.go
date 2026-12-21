@@ -66,11 +66,16 @@ func serve(file, theme string) error {
 		return fmt.Errorf("failed to start preview server: %w", err)
 	}
 
-	watchFile(file, func() {
+	watcher, err := watchFile(file, func() {
 		if err := app.reload(file); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 		}
 	})
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "failed to watch file: %v\n", err)
+	} else {
+		defer watcher.Close()
+	}
 
 	dir := filepath.Dir(file)
 	fileServer := http.FileServer(http.Dir(dir))
@@ -105,40 +110,41 @@ func initMarkdownEngine() goldmark.Markdown {
 	)
 }
 
-func watchFile(path string, onChange func()) {
+func watchFile(path string, onChange func()) (*fsnotify.Watcher, error) {
 	watcher, err := fsnotify.NewWatcher()
 	if err != nil {
-		fmt.Printf("Error: failed to create watcher.\n%v\n", err)
-		return
+		return nil, err
 	}
 
-	if err := watcher.Add(path); err != nil {
-		fmt.Printf("Error: failed to watch file.\n%v\n", err)
-		return
+	// Editors often replace the file on save, invalidating a watch on the file itself.
+	path = filepath.Clean(path)
+	if err := watcher.Add(filepath.Dir(path)); err != nil {
+		watcher.Close()
+		return nil, err
 	}
 
 	go func() {
-		defer watcher.Close()
-		var lastEvent time.Time
+		var reload <-chan time.Time
 		for {
 			select {
-			case event := <-watcher.Events:
-				if event.Has(fsnotify.Write) || event.Has(fsnotify.Rename) {
-					if time.Since(lastEvent) < 200*time.Millisecond {
-						continue
-					}
-					lastEvent = time.Now()
-					time.Sleep(50 * time.Millisecond)
-					onChange()
-					if err := watcher.Add(path); err != nil {
-						fmt.Printf("Error: failed to watch file.\n%v\n", err)
-					}
+			case event, ok := <-watcher.Events:
+				if !ok {
+					return
 				}
-			case err := <-watcher.Errors:
-				fmt.Printf("Watch error: %v\n", err)
+				if filepath.Clean(event.Name) == path && event.Has(fsnotify.Create|fsnotify.Write) {
+					reload = time.After(200 * time.Millisecond)
+				}
+			case <-reload:
+				onChange()
+			case err, ok := <-watcher.Errors:
+				if !ok {
+					return
+				}
+				fmt.Fprintf(os.Stderr, "watch error: %v\n", err)
 			}
 		}
 	}()
+	return watcher, nil
 }
 
 func openBrowser(url string) {
