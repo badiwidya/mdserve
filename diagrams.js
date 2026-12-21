@@ -27,7 +27,7 @@
   window.addEventListener('message', event => {
     const frame = active;
     if (!frame.contentWindow || event.source !== frame.contentWindow) return;
-    const { index, svg } = event.data ?? {};
+    const { index, svg, width } = event.data ?? {};
     if (!Number.isInteger(index) || !blocks[index]) return;
     // Messages arrive in source order. Release Mermaid as soon as rendering finishes.
     if (index === blocks.length - 1) frame.remove();
@@ -48,6 +48,7 @@
     const image = new Image();
     image.alt = 'Mermaid diagram ' + (index + 1);
     image.className = 'diagram';
+    if (Number.isFinite(width) && width > 0) image.style.maxWidth = `min(100%, ${width}px)`;
     image.onload = () => {
       if (frame !== active) return;
       pre.before(image);

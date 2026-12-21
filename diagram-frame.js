@@ -9,7 +9,10 @@ window.addEventListener('message', async event => {
   for (const [index, source] of sources.entries()) {
     try {
       const { svg } = await mermaid.render('diagram-' + index, source);
-      parent.postMessage({ index, svg }, '*');
+      // Mermaid's percentage width loses its inline max-width when loaded as an image.
+      const root = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
+      const width = root.viewBox.baseVal.width;
+      parent.postMessage({ index, svg, width }, '*');
     } catch {
       parent.postMessage({ index }, '*');
     }

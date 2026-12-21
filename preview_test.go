@@ -64,6 +64,20 @@ func TestPreviewReload(t *testing.T) {
 	}
 }
 
+func TestMermaidImageBounds(t *testing.T) {
+	// A narrow class diagram with width="100%" otherwise fills the article
+	// and can become several screens tall.
+	handler := testApp(t, t.TempDir()).handler()
+	frame := getPreview(t, handler, "/_mdserve/diagram-frame.js")
+	loader := getPreview(t, handler, "/_mdserve/diagrams.js")
+	if !strings.Contains(frame, "viewBox.baseVal.width") || !strings.Contains(loader, "min(100%, ${width}px)") {
+		t.Error("expected Mermaid images to fit both their SVG viewBox and the article")
+	}
+	if !strings.Contains(htmlTemplate, "img.diagram") || !strings.Contains(htmlTemplate, "max-height: 80vh") {
+		t.Error("expected tall Mermaid images to fit the viewport")
+	}
+}
+
 func TestEmbeddedAssets(t *testing.T) {
 	const script = "/_mdserve/diagrams.js"
 	const diagram = "```mermaid\ngraph TD\nA-->B\n```\n"
