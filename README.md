@@ -5,20 +5,27 @@ A simple markdown renderer written in Go.
 ## Features
 
 - Live reloading [<sup>\[1\]</sup>](#credits)
-- Github Flavored Markdown (GFM) support [<sup>\[2\]</sup>](#credits)
-- Github-like visual [<sup>\[3\]</sup>](#credits)
+- GitHub Flavored Markdown (GFM) support [<sup>\[2\]</sup>](#credits)
+- GitHub-style light and dark themes [<sup>\[3\]</sup>](#credits)
 - Syntax highlighting support [<sup>\[4\]</sup>](#credits)
+- Mermaid diagrams in fenced `mermaid` code blocks [<sup>\[5\]</sup>](#credits)
 - Zero configuration
 
 It renders your Markdown file to the browser, nothing more, nothing less.
 
 ## Usage
 
-```bash
- mdserve [-theme=light|dark|auto] [markdown file]
+```text
+mdserve [-theme=auto|light|dark] <file.md>
 ```
 
-If no flag is provided, the default is `auto`.
+The default theme is `auto`, which follows your browser's color scheme.
+Use `-theme=light` or `-theme=dark` to override it.
+
+```bash
+mdserve README.md
+mdserve -theme=dark README.md
+```
 
 mdserve listens only on `127.0.0.1:6942` and opens the preview in your default browser.
 If the browser doesn't open, visit [http://127.0.0.1:6942](http://127.0.0.1:6942).
@@ -111,6 +118,7 @@ move mdserve.exe %USERPROFILE%\bin
 2. [goldmark](https://github.com/yuin/goldmark)
 3. [github-markdown-css](https://github.com/sindresorhus/github-markdown-css)
 4. [chroma](https://github.com/alecthomas/chroma)
+5. [goldmark/mermaid](https://pkg.go.dev/go.abhg.dev/goldmark/mermaid)
 
 ## License
 
