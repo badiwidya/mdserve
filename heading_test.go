@@ -26,3 +26,13 @@ func TestHeadingIDs(t *testing.T) {
 		}
 	}
 }
+
+func TestHeadingSuffixCollisions(t *testing.T) {
+	ids := headingIDs{}
+	for i, want := range []string{"title", "title-1", "title-2", "title-1-1", "title-3"} {
+		title := []string{"title", "title-1", "title", "title-1", "title"}[i]
+		if got := string(ids.Generate([]byte(title), 0)); got != want {
+			t.Errorf("heading %d = %q, want %q", i, got, want)
+		}
+	}
+}

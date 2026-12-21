@@ -9,10 +9,10 @@ import (
 )
 
 // Goldmark's default heading IDs discard non-ASCII characters.
-type headingIDs map[string]bool
+type headingIDs map[string]int
 
 func (ids headingIDs) Put(value []byte) {
-	ids[string(value)] = true
+	ids[string(value)] = 1
 }
 
 func (ids headingIDs) Generate(value []byte, _ ast.NodeKind) []byte {
@@ -30,10 +30,17 @@ func (ids headingIDs) Generate(value []byte, _ ast.NodeKind) []byte {
 	if base == "" {
 		base = "heading"
 	}
-	id := base
-	for n := 1; ids[id]; n++ {
-		id = base + "-" + strconv.Itoa(n)
+	if next := ids[base]; next > 0 {
+		for {
+			id := base + "-" + strconv.Itoa(next)
+			next++
+			if ids[id] == 0 {
+				ids[base] = next
+				ids[id] = 1
+				return []byte(id)
+			}
+		}
 	}
-	ids[id] = true
-	return []byte(id)
+	ids[base] = 1
+	return []byte(base)
 }

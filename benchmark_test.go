@@ -54,3 +54,13 @@ func BenchmarkPreview(b *testing.B) {
 		}
 	}
 }
+
+func BenchmarkRepeatedHeadings(b *testing.B) {
+	b.ReportAllocs()
+	for b.Loop() {
+		ids := headingIDs{}
+		for range 1000 {
+			ids.Generate([]byte("Example"), 0)
+		}
+	}
+}
