@@ -77,12 +77,6 @@ func serve(file, theme string) error {
 		defer watcher.Close()
 	}
 
-	dir := filepath.Dir(file)
-	fileServer := http.FileServer(http.Dir(dir))
-
-	http.HandleFunc("/ping", app.handlePing)
-	http.HandleFunc("/", app.handleRoot(fileServer))
-
 	url := "http://" + listener.Addr().String()
 
 	fmt.Printf("Markdown served on %s\n", url)
@@ -90,14 +84,17 @@ func serve(file, theme string) error {
 
 	openBrowser(url)
 
-	return http.Serve(listener, nil)
+	return http.Serve(listener, app.handler(filepath.Dir(file)))
 }
 
 func initMarkdownEngine() goldmark.Markdown {
 	return goldmark.New(
 		goldmark.WithExtensions(
 			extension.GFM,
-			&mermaid.Extender{},
+			&mermaid.Extender{
+				RenderMode: mermaid.RenderModeClient,
+				MermaidURL: "/_mdserve/assets/mermaid.min.js",
+			},
 			highlighting.NewHighlighting(
 				highlighting.WithStyle("github"),
 				highlighting.WithFormatOptions(chromahtml.WithClasses(true)),

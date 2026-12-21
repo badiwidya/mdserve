@@ -2,7 +2,7 @@ package main
 
 import (
 	"bytes"
-	_ "embed"
+	"embed"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -17,6 +17,9 @@ import (
 
 //go:embed preview.html
 var htmlTemplate string
+
+//go:embed assets
+var previewAssets embed.FS
 
 type appState struct {
 	tmpl         *template.Template
@@ -55,33 +58,36 @@ func (a *appState) reload(filePath string) error {
 	return nil
 }
 
+func (a *appState) handler(dir string) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/{$}", a.handleRoot)
+	mux.HandleFunc("/ping", a.handlePing)
+	mux.Handle("/_mdserve/assets/", http.StripPrefix("/_mdserve", http.FileServerFS(previewAssets)))
+	mux.Handle("/", http.FileServer(http.Dir(dir)))
+	return mux
+}
+
 func (a *appState) handlePing(w http.ResponseWriter, r *http.Request) {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
 	fmt.Fprintf(w, "%s", a.version)
 }
 
-func (a *appState) handleRoot(fs http.Handler) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/" {
-			a.mu.RLock()
-			defer a.mu.RUnlock()
+func (a *appState) handleRoot(w http.ResponseWriter, r *http.Request) {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
 
-			if a.tmpl != nil {
-				a.tmpl.Execute(w, struct {
-					Content     template.HTML
-					Version     string
-					InjectedCSS template.CSS
-					ThemeSuffix string
-				}{
-					Content:     a.renderedHTML,
-					Version:     a.version,
-					InjectedCSS: a.injectedCSS,
-					ThemeSuffix: a.themeSuffix,
-				})
-			}
-			return
-		}
-		fs.ServeHTTP(w, r)
+	if a.tmpl != nil {
+		a.tmpl.Execute(w, struct {
+			Content     template.HTML
+			Version     string
+			InjectedCSS template.CSS
+			ThemeSuffix string
+		}{
+			Content:     a.renderedHTML,
+			Version:     a.version,
+			InjectedCSS: a.injectedCSS,
+			ThemeSuffix: a.themeSuffix,
+		})
 	}
 }

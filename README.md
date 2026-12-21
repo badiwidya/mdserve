@@ -9,6 +9,7 @@ A simple markdown renderer written in Go.
 - GitHub-style light and dark themes [<sup>\[3\]</sup>](#credits)
 - Syntax highlighting support [<sup>\[4\]</sup>](#credits)
 - Mermaid diagrams in fenced `mermaid` code blocks [<sup>\[5\]</sup>](#credits)
+- Offline previews from the first run
 - Zero configuration
 
 It renders your Markdown file to the browser, nothing more, nothing less.
@@ -31,8 +32,10 @@ mdserve listens only on `127.0.0.1:6942` and opens the preview in your default b
 If the browser doesn't open, visit [http://127.0.0.1:6942](http://127.0.0.1:6942).
 Press `Ctrl+C` to stop the server.
 
-The browser loads GitHub styles and the Mermaid script for client-side diagrams
-from CDNs. Offline, the preview may lack styling or show diagram source instead.
+The binary includes all three stylesheets and Mermaid. Your browser loads
+Mermaid locally only when the document contains a Mermaid diagram. Remote
+images and other external resources linked in the document still need a
+network connection.
 
 Only preview Markdown files you trust. mdserve renders raw HTML and serves files
 from the Markdown file's directory, including hidden files. Symlinks can point
@@ -122,6 +125,11 @@ move mdserve.exe %USERPROFILE%\bin
 3. [github-markdown-css](https://github.com/sindresorhus/github-markdown-css)
 4. [chroma](https://github.com/alecthomas/chroma)
 5. [goldmark/mermaid](https://pkg.go.dev/go.abhg.dev/goldmark/mermaid)
+
+The [assets](assets/) directory contains the stylesheets from
+[github-markdown-css 5.8.1](https://www.npmjs.com/package/github-markdown-css/v/5.8.1)
+and `dist/mermaid.min.js` from [Mermaid 13.0.0](https://www.npmjs.com/package/mermaid/v/13.0.0),
+along with their licenses and third-party notices.
 
 ## License
 

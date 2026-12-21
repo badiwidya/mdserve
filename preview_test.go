@@ -17,20 +17,21 @@ func TestMarkdownUsesStandardsMode(t *testing.T) {
 	}
 }
 
+func getPreview(t *testing.T, handler http.Handler, path string) string {
+	t.Helper()
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET %s returned %d", path, w.Code)
+	}
+	return w.Body.String()
+}
+
 func TestPreviewReload(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "preview.md")
 	app := &appState{mdEngine: initMarkdownEngine()}
-	root := app.handleRoot(http.FileServer(http.Dir(dir)))
-	get := func(handler http.HandlerFunc, path string) string {
-		t.Helper()
-		w := httptest.NewRecorder()
-		handler(w, httptest.NewRequest(http.MethodGet, path, nil))
-		if w.Code != http.StatusOK {
-			t.Fatalf("GET %s returned %d", path, w.Code)
-		}
-		return w.Body.String()
-	}
+	handler := app.handler(dir)
 
 	var version string
 	for _, text := range []string{"first", "updated"} {
@@ -40,11 +41,11 @@ func TestPreviewReload(t *testing.T) {
 		if err := app.reload(file); err != nil {
 			t.Fatal(err)
 		}
-		page := get(root, "/")
+		page := getPreview(t, handler, "/")
 		if !strings.Contains(page, "<strong>"+text+"</strong>") {
 			t.Errorf("preview missing rendered text %q", text)
 		}
-		next := get(app.handlePing, "/ping")
+		next := getPreview(t, handler, "/ping")
 		if next == "" || next == version {
 			t.Errorf("expected a new version after reload, got %q", next)
 		}
@@ -54,11 +55,11 @@ func TestPreviewReload(t *testing.T) {
 		version = next
 	}
 
-	page := get(root, "/")
+	page := getPreview(t, handler, "/")
 	if err := app.reload(filepath.Join(dir, "missing.md")); err == nil {
 		t.Fatal("expected an error for a missing file")
 	}
-	if get(app.handlePing, "/ping") != version || get(root, "/") != page {
+	if getPreview(t, handler, "/ping") != version || getPreview(t, handler, "/") != page {
 		t.Error("failed reload changed the last successful preview or version")
 	}
 }
@@ -69,10 +70,50 @@ func TestPreviewServesStaticFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	var app appState
-	root := app.handleRoot(http.FileServer(http.Dir(dir)))
-	w := httptest.NewRecorder()
-	root(w, httptest.NewRequest(http.MethodGet, "/asset.txt", nil))
-	if w.Code != http.StatusOK || w.Body.String() != "**raw**" {
-		t.Errorf("GET /asset.txt returned %d with body %q", w.Code, w.Body.String())
+	if got := getPreview(t, app.handler(dir), "/asset.txt"); got != "**raw**" {
+		t.Errorf("GET /asset.txt returned %q", got)
+	}
+}
+
+func TestEmbeddedAssets(t *testing.T) {
+	const script = "/_mdserve/assets/mermaid.min.js"
+	const diagram = "```mermaid\ngraph TD\nA-->B\n```\n"
+	dir := t.TempDir()
+	file := filepath.Join(dir, "preview.md")
+	app := &appState{mdEngine: initMarkdownEngine()}
+	handler := app.handler(dir)
+	for _, tc := range []struct {
+		theme, stylesheet, markdown string
+		scripts                     int
+	}{
+		{"auto", "github-markdown.css", "# Hello", 0},
+		{"light", "github-markdown-light.css", diagram, 1},
+		{"dark", "github-markdown-dark.css", diagram + diagram, 1},
+	} {
+		css, suffix, err := resolveTheme(tc.theme)
+		if err != nil {
+			t.Fatal(err)
+		}
+		app.injectedCSS, app.themeSuffix = css, suffix
+		if err := os.WriteFile(file, []byte(tc.markdown), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := app.reload(file); err != nil {
+			t.Fatal(err)
+		}
+		page := getPreview(t, handler, "/")
+		path := "/_mdserve/assets/" + tc.stylesheet
+		if !strings.Contains(page, `href="`+path+`"`) || strings.Contains(page, "://") {
+			t.Errorf("expected only local assets with stylesheet %s", path)
+		}
+		if !strings.Contains(getPreview(t, handler, path), ".markdown-body") {
+			t.Errorf("missing Markdown styles in %s", path)
+		}
+		if got := strings.Count(page, `src="`+script+`"`); got != tc.scripts {
+			t.Errorf("got %d Mermaid scripts, want %d for %q", got, tc.scripts, tc.markdown)
+		}
+	}
+	if getPreview(t, handler, script) == "" {
+		t.Error("empty Mermaid script")
 	}
 }
