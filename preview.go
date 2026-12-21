@@ -27,23 +27,20 @@ type appState struct {
 	mu           sync.RWMutex
 }
 
-func (a *appState) reload(filePath string) {
+func (a *appState) reload(filePath string) error {
 	content, err := os.ReadFile(filePath)
 	if err != nil {
-		fmt.Printf("Error: failed to read file.\n%v\n", err)
-		return
+		return fmt.Errorf("failed to read file: %w", err)
 	}
 
 	var buf bytes.Buffer
 	if err := a.mdEngine.Convert(content, &buf); err != nil {
-		fmt.Printf("Error: failed to parse markdown.\n%v\n", err)
-		return
+		return fmt.Errorf("failed to parse markdown: %w", err)
 	}
 
 	tmpl, err := template.New("index").Parse(htmlTemplate)
 	if err != nil {
-		fmt.Printf("Error: failed to parse html template.\n%v\n", err)
-		return
+		return fmt.Errorf("failed to parse HTML template: %w", err)
 	}
 
 	a.mu.Lock()
@@ -53,6 +50,7 @@ func (a *appState) reload(filePath string) {
 	a.version = strconv.FormatInt(time.Now().UnixNano(), 10)
 
 	fmt.Println("File reloaded successfully!")
+	return nil
 }
 
 func (a *appState) handlePing(w http.ResponseWriter, r *http.Request) {

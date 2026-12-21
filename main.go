@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -30,25 +31,39 @@ func main() {
 	}
 
 	file := flag.Arg(0)
-	if _, err := os.Stat(file); os.IsNotExist(err) {
-		fmt.Printf("Error: file '%s' not found.\n", file)
-		os.Exit(1)
-	}
 	if filepath.Ext(file) != ".md" {
-		fmt.Printf("Error: '%s' is not a markdown file.\n", file)
+		fmt.Fprintf(os.Stderr, "Error: '%s' is not a markdown file.\n", file)
 		os.Exit(1)
 	}
 
-	injectedCSS, themeSuffix := resolveTheme(*prefTheme)
+	if err := serve(file, *prefTheme); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+func serve(file, theme string) error {
+	injectedCSS, themeSuffix := resolveTheme(theme)
 	app := &appState{
 		themeSuffix: themeSuffix,
 		injectedCSS: injectedCSS,
 		mdEngine:    initMarkdownEngine(),
 	}
 
-	app.reload(file)
+	if err := app.reload(file); err != nil {
+		return err
+	}
 
-	watchFile(file, func() { app.reload(file) })
+	listener, err := net.Listen("tcp", "127.0.0.1:6942")
+	if err != nil {
+		return fmt.Errorf("failed to start preview server: %w", err)
+	}
+
+	watchFile(file, func() {
+		if err := app.reload(file); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+		}
+	})
 
 	dir := filepath.Dir(file)
 	fileServer := http.FileServer(http.Dir(dir))
@@ -56,17 +71,14 @@ func main() {
 	http.HandleFunc("/ping", app.handlePing)
 	http.HandleFunc("/", app.handleRoot(fileServer))
 
-	port := "6942"
-	url := fmt.Sprintf("http://localhost:%s", port)
+	url := "http://" + listener.Addr().String()
 
 	fmt.Printf("Markdown served on %s\n", url)
 	fmt.Println("CTRL + C to quit...")
 
 	openBrowser(url)
 
-	if err := http.ListenAndServe(fmt.Sprintf(":%s", port), nil); err != nil {
-		fmt.Printf("Server failed to start: %v\n", err)
-	}
+	return http.Serve(listener, nil)
 }
 
 func initMarkdownEngine() goldmark.Markdown {

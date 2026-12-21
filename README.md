@@ -20,7 +20,13 @@ It renders your Markdown file to the browser, nothing more, nothing less.
 
 If no flag is provided, the default is `auto`.
 
-Then open your browser and go to: `http://localhost:6942`
+mdserve listens only on `127.0.0.1:6942` and opens the preview in your default browser.
+If the browser doesn't open, visit [http://127.0.0.1:6942](http://127.0.0.1:6942).
+Press `Ctrl+C` to stop the server.
+
+Only preview Markdown files you trust. mdserve renders raw HTML and serves files
+from the Markdown file's directory, including hidden files. Symlinks can point
+outside that directory.
 
 ## Installation
 

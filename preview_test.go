@@ -37,7 +37,9 @@ func TestPreviewReload(t *testing.T) {
 		if err := os.WriteFile(file, []byte("**"+text+"**"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		app.reload(file)
+		if err := app.reload(file); err != nil {
+			t.Fatal(err)
+		}
 		if !strings.Contains(get(root, "/"), "<strong>"+text+"</strong>") {
 			t.Errorf("preview missing rendered text %q", text)
 		}
@@ -49,7 +51,9 @@ func TestPreviewReload(t *testing.T) {
 	}
 
 	page := get(root, "/")
-	app.reload(filepath.Join(dir, "missing.md"))
+	if err := app.reload(filepath.Join(dir, "missing.md")); err == nil {
+		t.Fatal("expected an error for a missing file")
+	}
 	if get(app.handlePing, "/ping") != version || get(root, "/") != page {
 		t.Error("failed reload changed the last successful preview or version")
 	}
