@@ -10,7 +10,7 @@ import (
 
 func TestPreviewRequestPolicy(t *testing.T) {
 	app := testApp(t, t.TempDir())
-	const host = "127.0.0.1:6942"
+	const host = "127.0.0.1:6419"
 	app.allowedHost = host
 	handler := app.handler()
 	for _, tc := range []struct {

@@ -18,7 +18,7 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 
-func serve(file string, app *appState, port int, noOpen bool, stdout, stderr io.Writer) error {
+func serve(file string, app *appState, opts serverOptions, stdout, stderr io.Writer) error {
 	root, err := os.OpenRoot(filepath.Dir(file))
 	if err != nil {
 		return err
@@ -41,9 +41,9 @@ func serve(file string, app *appState, port int, noOpen bool, stdout, stderr io.
 		return err
 	}
 
-	listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+	listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", opts.port))
 	if err != nil {
-		if port != 0 {
+		if opts.port != 0 {
 			return fmt.Errorf("start preview server: %w (try -port=0 for a free port)", err)
 		}
 		return fmt.Errorf("start preview server: %w", err)
@@ -54,7 +54,7 @@ func serve(file string, app *appState, port int, noOpen bool, stdout, stderr io.
 	url := "http://" + app.allowedHost
 	_, _ = fmt.Fprintln(stdout, url)
 	_, _ = fmt.Fprintf(stderr, "Previewing %q. Press Ctrl+C to stop.\n", file)
-	if !noOpen {
+	if opts.open {
 		go func() {
 			if err := openBrowser(url); err != nil {
 				_, _ = fmt.Fprintf(stderr, "mdserve: could not open browser (%v). Visit %s\n", err, url)

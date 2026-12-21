@@ -2,11 +2,37 @@ package main
 
 import (
 	"bytes"
+	"flag"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
+
+func TestServerOptions(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		args []string
+		want serverOptions
+	}{
+		{"defaults", nil, serverOptions{port: 6419}},
+		{"open browser", []string{"-open"}, serverOptions{port: 6419, open: true}},
+		{"free port", []string{"-port=0"}, serverOptions{port: 0}},
+		{"custom port", []string{"-port", "9000"}, serverOptions{port: 9000}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			flags := flag.NewFlagSet("mdserve", flag.ContinueOnError)
+			var opts serverOptions
+			opts.registerFlags(flags)
+			if err := flags.Parse(tt.args); err != nil {
+				t.Fatal(err)
+			}
+			if opts != tt.want {
+				t.Errorf("got %+v, want %+v", opts, tt.want)
+			}
+		})
+	}
+}
 
 func TestRun(t *testing.T) {
 	t.Chdir(t.TempDir())
@@ -16,7 +42,7 @@ func TestRun(t *testing.T) {
 		code int
 		want string
 	}{
-		{"help", []string{"--help"}, 0, "-no-open"},
+		{"help", []string{"--help"}, 0, "-open"},
 		{"licenses", []string{"-licenses"}, 0, "Third-party notices for mermaid"},
 		{"version", []string{"-version"}, 0, "mdserve "},
 		{"unknown flag", []string{"-oops"}, 2, "-oops"},
@@ -25,7 +51,7 @@ func TestRun(t *testing.T) {
 		{"invalid theme", []string{"-theme=blue"}, 2, "invalid theme"},
 		{"extra path", []string{"a.md", "b.md"}, 2, "one path"},
 		{"missing default", nil, 1, "README.md"},
-		{"missing file", []string{"-no-open", "-port=0", "notes.md"}, 1, "notes.md"},
+		{"missing file", []string{"-open", "-port=0", "notes.md"}, 1, "notes.md"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer

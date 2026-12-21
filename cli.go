@@ -11,11 +11,21 @@ import (
 	"strings"
 )
 
+type serverOptions struct {
+	port int
+	open bool
+}
+
+func (opts *serverOptions) registerFlags(flags *flag.FlagSet) {
+	flags.IntVar(&opts.port, "port", 6419, "listen on this loopback port (0 picks a free port)")
+	flags.BoolVar(&opts.open, "open", false, "open the preview in your default browser")
+}
+
 func run(args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("mdserve", flag.ContinueOnError)
 	flags.SetOutput(stderr)
-	port := flags.Int("port", 6942, "listen on this loopback port (0 picks a free port)")
-	noOpen := flags.Bool("no-open", false, "skip opening the browser")
+	var opts serverOptions
+	opts.registerFlags(flags)
 	theme := flags.String("theme", "auto", "preview theme (auto, light, dark)")
 	licenses := flags.Bool("licenses", false, "show bundled asset licenses and notices")
 	version := flags.Bool("version", false, "print the version and exit")
@@ -28,7 +38,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 			_, _ = fmt.Fprintln(stdout, "\nOptions:")
 			flags.SetOutput(stdout)
 			flags.PrintDefaults()
-			_, _ = fmt.Fprintln(stdout, "\nExamples:\n  mdserve -theme=dark notes.md\n  mdserve -no-open -port=0 docs/")
+			_, _ = fmt.Fprintln(stdout, "\nExamples:\n  mdserve -open -theme=dark notes.md\n  mdserve -port=0 docs/")
 			return 0
 		}
 		_, _ = fmt.Fprintln(stderr, "Run mdserve -help for usage.")
@@ -57,7 +67,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintln(stderr, "mdserve: expected at most one path. Place options before the path.")
 		return 2
 	}
-	if *port < 0 || *port > 65535 {
+	if opts.port < 0 || opts.port > 65535 {
 		_, _ = fmt.Fprintln(stderr, "mdserve: -port must be between 0 and 65535")
 		return 2
 	}
@@ -76,7 +86,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	app := &appState{themeSuffix: suffix, injectedCSS: css}
-	if err := serve(file, app, *port, *noOpen, stdout, stderr); err != nil {
+	if err := serve(file, app, opts, stdout, stderr); err != nil {
 		_, _ = fmt.Fprintln(stderr, "mdserve:", err)
 		return 1
 	}

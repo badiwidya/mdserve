@@ -11,25 +11,26 @@ mdserve [options] [file.md | directory]
 
 ```bash
 mdserve
-mdserve -theme=dark notes.md
-mdserve -no-open -port=0 docs/
+mdserve -open -theme=dark notes.md
+mdserve -port=0 docs/
 ```
 
-With no path, mdserve opens `README.md` in the current directory. Pass a
-directory to open its `README.md`, or a file ending in `.md` or `.markdown`.
+With no path, mdserve serves `README.md` in the current directory. Pass a
+directory to serve its `README.md`, or a file ending in `.md` or `.markdown`.
 Put options before the path.
 
 | Option | Effect |
 | --- | --- |
 | `-theme=auto` | Follow your browser's color scheme. Use `light` or `dark` to override it. |
-| `-port=6942` | Choose a loopback port. Use `0` to pick an available one. |
-| `-no-open` | Skip launching a browser. |
+| `-port=6419` | Choose a loopback port. Use `0` to pick an available one. |
+| `-open` | Open the preview in your default browser. |
 | `-licenses` | Print bundled asset licenses and notices. |
 | `-version` | Print the build version and exit. |
 | `-help` | Show usage and examples. |
 
 The server prints its URL to stdout and diagnostics to stderr. The default URL
-is [http://127.0.0.1:6942](http://127.0.0.1:6942). Press Ctrl+C to stop it.
+is [http://127.0.0.1:6419](http://127.0.0.1:6419). Use `-open` to launch your
+browser automatically. Press Ctrl+C to stop the server.
 
 ## Preview features
 
