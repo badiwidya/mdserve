@@ -22,6 +22,7 @@ var htmlTemplate string
 var previewAssets embed.FS
 
 type appState struct {
+	allowedHost  string
 	tmpl         *template.Template
 	renderedHTML template.HTML
 	version      string
