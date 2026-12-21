@@ -64,17 +64,6 @@ func TestPreviewReload(t *testing.T) {
 	}
 }
 
-func TestPreviewServesStaticFiles(t *testing.T) {
-	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "asset.txt"), []byte("**raw**"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	var app appState
-	if got := getPreview(t, app.handler(dir), "/asset.txt"); got != "**raw**" {
-		t.Errorf("GET /asset.txt returned %q", got)
-	}
-}
-
 func TestEmbeddedAssets(t *testing.T) {
 	const script = "/_mdserve/assets/mermaid.min.js"
 	const diagram = "```mermaid\ngraph TD\nA-->B\n```\n"

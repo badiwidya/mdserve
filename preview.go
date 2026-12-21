@@ -37,10 +37,9 @@ func (a *appState) reload(filePath string) error {
 		return fmt.Errorf("failed to read file: %w", err)
 	}
 
-	var buf bytes.Buffer
-	ctx := parser.NewContext(parser.WithIDs(headingIDs{}))
-	if err := a.mdEngine.Convert(content, &buf, parser.WithContext(ctx)); err != nil {
-		return fmt.Errorf("failed to parse markdown: %w", err)
+	rendered, err := a.renderMarkdown(content)
+	if err != nil {
+		return err
 	}
 
 	tmpl, err := template.New("index").Parse(htmlTemplate)
@@ -51,7 +50,7 @@ func (a *appState) reload(filePath string) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.tmpl = tmpl
-	a.renderedHTML = template.HTML(buf.String())
+	a.renderedHTML = rendered
 	a.version = strconv.FormatInt(time.Now().UnixNano(), 10)
 
 	fmt.Println("File reloaded successfully!")
@@ -60,10 +59,13 @@ func (a *appState) reload(filePath string) error {
 
 func (a *appState) handler(dir string) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("/{$}", a.handleRoot)
-	mux.HandleFunc("/ping", a.handlePing)
-	mux.Handle("/_mdserve/assets/", http.StripPrefix("/_mdserve", http.FileServerFS(previewAssets)))
-	mux.Handle("/", http.FileServer(http.Dir(dir)))
+	mux.HandleFunc("GET /{$}", a.handleRoot)
+	mux.HandleFunc("GET /ping", a.handlePing)
+	assets := http.StripPrefix("/_mdserve", http.FileServerFS(previewAssets))
+	for _, file := range []string{"github-markdown.css", "github-markdown-dark.css", "github-markdown-light.css", "mermaid.min.js"} {
+		mux.Handle("GET /_mdserve/assets/"+file, assets)
+	}
+	mux.HandleFunc("GET /", a.handleLocal(dir))
 	return mux
 }
 
@@ -78,16 +80,41 @@ func (a *appState) handleRoot(w http.ResponseWriter, r *http.Request) {
 	defer a.mu.RUnlock()
 
 	if a.tmpl != nil {
-		a.tmpl.Execute(w, struct {
-			Content     template.HTML
-			Version     string
-			InjectedCSS template.CSS
-			ThemeSuffix string
-		}{
-			Content:     a.renderedHTML,
-			Version:     a.version,
-			InjectedCSS: a.injectedCSS,
-			ThemeSuffix: a.themeSuffix,
-		})
+		a.executePreview(w, a.renderedHTML)
 	}
+}
+
+func (a *appState) executePreview(w http.ResponseWriter, content template.HTML) {
+	_ = a.tmpl.Execute(w, struct {
+		Content     template.HTML
+		Version     string
+		InjectedCSS template.CSS
+		ThemeSuffix string
+	}{
+		Content:     content,
+		Version:     a.version,
+		InjectedCSS: a.injectedCSS,
+		ThemeSuffix: a.themeSuffix,
+	})
+}
+
+func (a *appState) serveMarkdown(w http.ResponseWriter, r *http.Request, content []byte, info os.FileInfo) {
+	rendered, err := a.renderMarkdown(content)
+	if err != nil {
+		http.Error(w, "Cannot render Markdown", http.StatusInternalServerError)
+		return
+	}
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	a.executePreview(w, rendered)
+}
+
+func (a *appState) renderMarkdown(content []byte) (template.HTML, error) {
+	var buf bytes.Buffer
+	ctx := parser.NewContext(parser.WithIDs(headingIDs{}))
+	if err := a.mdEngine.Convert(content, &buf, parser.WithContext(ctx)); err != nil {
+		return "", fmt.Errorf("failed to parse markdown: %w", err)
+	}
+
+	return template.HTML(buf.String()), nil
 }
