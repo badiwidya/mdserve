@@ -31,6 +31,9 @@ mdserve listens only on `127.0.0.1:6942` and opens the preview in your default b
 If the browser doesn't open, visit [http://127.0.0.1:6942](http://127.0.0.1:6942).
 Press `Ctrl+C` to stop the server.
 
+The browser loads GitHub styles and the Mermaid script for client-side diagrams
+from CDNs. Offline, the preview may lack styling or show diagram source instead.
+
 Only preview Markdown files you trust. mdserve renders raw HTML and serves files
 from the Markdown file's directory, including hidden files. Symlinks can point
 outside that directory.
