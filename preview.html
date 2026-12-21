@@ -1,0 +1,33 @@
+<!doctype html>
+<html>
+<head>
+<title>Markdown Renderer</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/github-markdown-css/5.8.1/github-markdown{{ .ThemeSuffix }}.min.css" />
+<style>
+	body {
+		padding: 2rem;
+	}
+
+	{{ .InjectedCSS }}
+</style>
+<script>
+	window._version = "";
+	setInterval(() => {
+		fetch("/ping")
+			.then(r => r.text())
+			.then(v => {
+				if (window._version === '') {
+					window._version = v;
+				} else if (v !== window._version) {
+					location.reload();
+				}
+			})
+	}, 1000);
+</script>
+</head>
+<body>
+<article class="markdown-body">
+	{{ .Content }}
+</article>
+</body>
+</html>

@@ -6,14 +6,6 @@ import (
 	"testing"
 )
 
-func TestMarkdownUsesStandardsMode(t *testing.T) {
-	// In quirks mode Chromium resets the table text color to black.
-	page := strings.TrimSpace(htmlTemplate)
-	if !strings.HasPrefix(strings.ToLower(page), "<!doctype html>") {
-		t.Error("missing HTML doctype")
-	}
-}
-
 func TestThemeFallbackColors(t *testing.T) {
 	for _, tc := range []struct {
 		theme string

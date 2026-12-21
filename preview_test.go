@@ -9,6 +9,14 @@ import (
 	"testing"
 )
 
+func TestMarkdownUsesStandardsMode(t *testing.T) {
+	// In quirks mode Chromium resets the table text color to black.
+	page := strings.TrimSpace(htmlTemplate)
+	if !strings.HasPrefix(strings.ToLower(page), "<!doctype html>") {
+		t.Error("missing HTML doctype")
+	}
+}
+
 func TestPreviewReload(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "preview.md")
