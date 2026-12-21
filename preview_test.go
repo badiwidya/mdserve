@@ -65,7 +65,7 @@ func TestPreviewReload(t *testing.T) {
 }
 
 func TestEmbeddedAssets(t *testing.T) {
-	const script = "/_mdserve/assets/mermaid.min.js"
+	const script = "/_mdserve/diagrams.js"
 	const diagram = "```mermaid\ngraph TD\nA-->B\n```\n"
 	dir := t.TempDir()
 	file := filepath.Join(dir, "preview.md")
@@ -73,11 +73,11 @@ func TestEmbeddedAssets(t *testing.T) {
 	handler := app.handler(dir)
 	for _, tc := range []struct {
 		theme, stylesheet, markdown string
-		scripts                     int
+		blocks                      int
 	}{
 		{"auto", "github-markdown.css", "# Hello", 0},
 		{"light", "github-markdown-light.css", diagram, 1},
-		{"dark", "github-markdown-dark.css", diagram + diagram, 1},
+		{"dark", "github-markdown-dark.css", diagram + diagram, 2},
 	} {
 		css, suffix, err := resolveTheme(tc.theme)
 		if err != nil {
@@ -98,11 +98,16 @@ func TestEmbeddedAssets(t *testing.T) {
 		if !strings.Contains(getPreview(t, handler, path), ".markdown-body") {
 			t.Errorf("missing Markdown styles in %s", path)
 		}
-		if got := strings.Count(page, `src="`+script+`"`); got != tc.scripts {
-			t.Errorf("got %d Mermaid scripts, want %d for %q", got, tc.scripts, tc.markdown)
+		if strings.Count(page, `src="`+script+`"`) != 1 {
+			t.Error("expected exactly one diagram loader")
+		}
+		if got := strings.Count(page, `class="language-mermaid"`); got != tc.blocks {
+			t.Errorf("got %d Mermaid blocks, want %d", got, tc.blocks)
 		}
 	}
-	if getPreview(t, handler, script) == "" {
-		t.Error("empty Mermaid script")
+	for _, path := range []string{script, "/_mdserve/diagram-frame.js", "/_mdserve/assets/mermaid.min.js"} {
+		if getPreview(t, handler, path) == "" {
+			t.Errorf("empty script %s", path)
+		}
 	}
 }

@@ -18,7 +18,7 @@ import (
 //go:embed preview.html
 var htmlTemplate string
 
-//go:embed assets
+//go:embed assets diagrams.js diagram-frame.js
 var previewAssets embed.FS
 
 type appState struct {
@@ -63,6 +63,9 @@ func (a *appState) handler(dir string) http.Handler {
 	mux.HandleFunc("GET /{$}", a.handleRoot)
 	mux.HandleFunc("GET /ping", a.handlePing)
 	assets := http.StripPrefix("/_mdserve", http.FileServerFS(previewAssets))
+	for _, file := range []string{"diagrams.js", "diagram-frame.js"} {
+		mux.Handle("GET /_mdserve/"+file, assets)
+	}
 	for _, file := range []string{"github-markdown.css", "github-markdown-dark.css", "github-markdown-light.css", "mermaid.min.js"} {
 		mux.Handle("GET /_mdserve/assets/"+file, assets)
 	}

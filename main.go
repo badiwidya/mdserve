@@ -11,14 +11,7 @@ import (
 	"runtime"
 	"time"
 
-	chromahtml "github.com/alecthomas/chroma/v2/formatters/html"
 	"github.com/fsnotify/fsnotify"
-	"github.com/yuin/goldmark"
-	highlighting "github.com/yuin/goldmark-highlighting/v2"
-	"github.com/yuin/goldmark/extension"
-	"github.com/yuin/goldmark/parser"
-	"github.com/yuin/goldmark/renderer/html"
-	"go.abhg.dev/goldmark/mermaid"
 )
 
 func main() {
@@ -64,26 +57,6 @@ func serve(file string, app *appState, port int, noOpen bool, stdout, stderr io.
 	}
 
 	return http.Serve(listener, app.handler(filepath.Dir(file)))
-}
-
-func initMarkdownEngine() goldmark.Markdown {
-	return goldmark.New(
-		goldmark.WithExtensions(
-			extension.GFM,
-			&mermaid.Extender{
-				RenderMode: mermaid.RenderModeClient,
-				MermaidURL: "/_mdserve/assets/mermaid.min.js",
-			},
-			highlighting.NewHighlighting(
-				highlighting.WithStyle("github"),
-				highlighting.WithFormatOptions(chromahtml.WithClasses(true)),
-			),
-		),
-		goldmark.WithParserOptions(
-			parser.WithAutoHeadingID(),
-		),
-		goldmark.WithRendererOptions(html.WithUnsafe()),
-	)
 }
 
 func watchFile(path string, onChange func()) (*fsnotify.Watcher, error) {
