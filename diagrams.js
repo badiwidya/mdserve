@@ -4,16 +4,18 @@
 
   const theme = document.currentScript.dataset.theme;
   const dark = matchMedia('(prefers-color-scheme: dark)');
-  let frame;
+  let active;
   function render() {
-    frame?.remove();
-    frame = document.createElement('iframe');
+    active?.remove();
+    const frame = document.createElement('iframe');
+    active = frame;
     frame.hidden = true;
     frame.sandbox = 'allow-scripts';
     frame.srcdoc = `<!doctype html>
       <script src="/_mdserve/assets/mermaid.min.js"></script>
       <script src="/_mdserve/diagram-frame.js"></script>`;
     frame.addEventListener('load', () => {
+      if (frame !== active) return;
       frame.contentWindow.postMessage({
         sources: blocks.map(block => block.textContent),
         dark: theme === '-dark' || (!theme && dark.matches),
@@ -23,14 +25,18 @@
   }
 
   window.addEventListener('message', event => {
-    if (event.source !== frame.contentWindow) return;
+    const frame = active;
+    if (!frame.contentWindow || event.source !== frame.contentWindow) return;
     const { index, svg } = event.data ?? {};
     if (!Number.isInteger(index) || !blocks[index]) return;
+    // Messages arrive in source order. Release Mermaid as soon as rendering finishes.
+    if (index === blocks.length - 1) frame.remove();
     const pre = blocks[index].parentElement;
     const previous = pre.previousElementSibling;
     if (previous?.classList.contains('diagram')) previous.remove();
     pre.hidden = false;
     const showError = () => {
+      if (frame !== active) return;
       const error = document.createElement('p');
       error.className = 'diagram';
       error.textContent = 'Could not render Mermaid diagram. Check the source below.';
@@ -43,7 +49,7 @@
     image.alt = 'Mermaid diagram ' + (index + 1);
     image.className = 'diagram';
     image.onload = () => {
-      if (event.source !== frame.contentWindow) return;
+      if (frame !== active) return;
       pre.before(image);
       pre.hidden = true;
     };

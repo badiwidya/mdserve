@@ -40,47 +40,68 @@ func imageType(name string) string {
 	return ""
 }
 
-func (a *appState) handleLocal(dir string) http.HandlerFunc {
+func (a *appState) localFiles() http.HandlerFunc {
+	slots := make(chan struct{}, 2)
 	return func(w http.ResponseWriter, r *http.Request) {
-		file, info, err := openPreviewFile(dir, r.URL.Path)
-		if err != nil {
-			http.NotFound(w, r)
-			return
+		if isMarkdown(r.URL.Path) {
+			select {
+			case slots <- struct{}{}:
+				defer func() { <-slots }()
+			default:
+				http.Error(w, "Preview busy", http.StatusServiceUnavailable)
+				return
+			}
 		}
-		defer func() { _ = file.Close() }()
-
-		if mime := imageType(r.URL.Path); mime != "" {
-			w.Header().Set("Content-Type", mime)
-			w.Header().Set("X-Content-Type-Options", "nosniff")
-			http.ServeContent(w, r, info.Name(), info.ModTime(), file)
-			return
-		}
-
-		content, err := readMarkdown(file, info)
-		if errors.Is(err, errMarkdownTooLarge) {
-			http.Error(w, err.Error(), http.StatusRequestEntityTooLarge)
-			return
-		}
-		if err != nil {
-			http.Error(w, "Cannot read Markdown", http.StatusInternalServerError)
-			return
-		}
-		a.serveMarkdown(w, r, content, info)
+		a.handleLocal(w, r)
 	}
 }
 
-func openPreviewFile(dir, urlPath string) (*os.File, os.FileInfo, error) {
+func (a *appState) handleLocal(w http.ResponseWriter, r *http.Request) {
+	file, info, err := openPreviewFile(a.root, r.URL.Path)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer func() { _ = file.Close() }()
+
+	if mime := imageType(r.URL.Path); mime != "" {
+		w.Header().Set("Content-Type", mime)
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		http.ServeContent(w, r, info.Name(), info.ModTime(), file)
+		return
+	}
+
+	content, err := readMarkdown(file, info)
+	if errors.Is(err, errMarkdownTooLarge) {
+		http.Error(w, err.Error(), http.StatusRequestEntityTooLarge)
+		return
+	}
+	if err != nil {
+		http.Error(w, "Cannot read Markdown", http.StatusInternalServerError)
+		return
+	}
+	page, err := a.renderPage(content, info.Name(), fileVersion(info))
+	if err != nil {
+		http.Error(w, "Cannot render Markdown", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = w.Write(page)
+}
+
+func openPreviewFile(root *os.Root, urlPath string) (*os.File, os.FileInfo, error) {
 	name, ok := strings.CutPrefix(urlPath, "/")
 	if !ok || !fs.ValidPath(name) || strings.ContainsAny(name, "\\:") ||
-		(!strings.EqualFold(path.Ext(name), ".md") && imageType(name) == "") {
+		(!isMarkdown(name) && imageType(name) == "") {
 		return nil, nil, fs.ErrNotExist
 	}
 
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		return nil, nil, err
-	}
-	defer func() { _ = root.Close() }()
+	base := root
+	defer func() {
+		if root != base {
+			_ = root.Close()
+		}
+	}()
 
 	// Root confines lookups, but follows symlinks within the tree. Pin each
 	// directory and check its identity so a link cannot expose hidden files.
@@ -101,7 +122,9 @@ func openPreviewFile(dir, urlPath string) (*os.File, os.FileInfo, error) {
 			if err != nil {
 				return nil, nil, err
 			}
-			_ = root.Close()
+			if root != base {
+				_ = root.Close()
+			}
 			root = child
 			current, err := root.Stat(".")
 			if err != nil || !os.SameFile(info, current) {
@@ -124,4 +147,9 @@ func openPreviewFile(dir, urlPath string) (*os.File, os.FileInfo, error) {
 		}
 		return file, current, nil
 	}
+}
+
+func isMarkdown(name string) bool {
+	ext := path.Ext(name)
+	return strings.EqualFold(ext, ".md") || strings.EqualFold(ext, ".markdown")
 }

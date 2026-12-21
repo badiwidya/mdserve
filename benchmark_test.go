@@ -39,11 +39,12 @@ func BenchmarkPreview(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	app := &appState{mdEngine: initMarkdownEngine(), injectedCSS: css, themeSuffix: suffix}
+	app := testApp(b, dir)
+	app.injectedCSS, app.themeSuffix = css, suffix
 	if err := app.reload(file); err != nil {
 		b.Fatal(err)
 	}
-	h := app.handler(dir)
+	h := app.handler()
 	req := httptest.NewRequest("GET", "/", nil)
 	b.ReportAllocs()
 	for b.Loop() {

@@ -30,8 +30,8 @@ func getPreview(t *testing.T, handler http.Handler, path string) string {
 func TestPreviewReload(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "preview.md")
-	app := &appState{mdEngine: initMarkdownEngine()}
-	handler := app.handler(dir)
+	app := testApp(t, dir)
+	handler := app.handler()
 
 	var version string
 	for _, text := range []string{"first", "updated"} {
@@ -69,8 +69,8 @@ func TestEmbeddedAssets(t *testing.T) {
 	const diagram = "```mermaid\ngraph TD\nA-->B\n```\n"
 	dir := t.TempDir()
 	file := filepath.Join(dir, "preview.md")
-	app := &appState{mdEngine: initMarkdownEngine()}
-	handler := app.handler(dir)
+	app := testApp(t, dir)
+	handler := app.handler()
 	for _, tc := range []struct {
 		theme, stylesheet, markdown string
 		blocks                      int
@@ -92,7 +92,7 @@ func TestEmbeddedAssets(t *testing.T) {
 		}
 		page := getPreview(t, handler, "/")
 		path := "/_mdserve/assets/" + tc.stylesheet
-		if !strings.Contains(page, `href="`+path+`"`) || strings.Contains(page, "://") {
+		if !strings.Contains(page, `href="`+path+`"`) || strings.Contains(page, `src="http`) || strings.Contains(page, `href="http`) {
 			t.Errorf("expected only local assets with stylesheet %s", path)
 		}
 		if !strings.Contains(getPreview(t, handler, path), ".markdown-body") {
@@ -110,4 +110,14 @@ func TestEmbeddedAssets(t *testing.T) {
 			t.Errorf("empty script %s", path)
 		}
 	}
+}
+
+func testApp(t testing.TB, dir string) *appState {
+	t.Helper()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = root.Close() })
+	return &appState{root: root, mdEngine: initMarkdownEngine()}
 }

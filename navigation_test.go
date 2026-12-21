@@ -24,11 +24,11 @@ func TestRelativeNavigation(t *testing.T) {
 		}
 	}
 
-	app := &appState{mdEngine: initMarkdownEngine()}
+	app := testApp(t, dir)
 	if err := app.reload(filepath.Join(dir, "index.md")); err != nil {
 		t.Fatal(err)
 	}
-	handler := app.handler(dir)
+	handler := app.handler()
 	root := getPreview(t, handler, "/")
 	if !strings.Contains(root, `href="nested/Next%20page.MD#details"`) {
 		t.Error("missing relative link with fragment")
@@ -61,8 +61,8 @@ func TestRestrictedPreviewFiles(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	var app appState
-	handler := app.handler(dir)
+	app := testApp(t, dir)
+	handler := app.handler()
 	for _, url := range []string{
 		"/.hidden.md", "/%2esecret/image.png", "/asset.txt", "/config.json",
 		"/unsafe.svg", "/unsafe.html", "/unsafe.js", "/directory.md", "/directory.md/",
@@ -90,7 +90,7 @@ func TestPreviewRejectsSymlinks(t *testing.T) {
 		}
 	}
 	for _, url := range []string{"/image.png", "/sub/public.png"} {
-		if f, _, err := openPreviewFile(dir, url); err == nil {
+		if f, _, err := openPreviewFile(testApp(t, dir).root, url); err == nil {
 			_ = f.Close()
 			t.Errorf("opened symlink %s", url)
 		}
@@ -107,9 +107,9 @@ func TestOversizedMarkdown(t *testing.T) {
 	if err := f.Truncate(maxMarkdownSize + 1); err != nil {
 		t.Fatal(err)
 	}
-	var app appState
+	app := testApp(t, dir)
 	w := httptest.NewRecorder()
-	app.handler(dir).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/large.md", nil))
+	app.handler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/large.md", nil))
 	if w.Code != http.StatusRequestEntityTooLarge {
 		t.Errorf("unexpected status %d", w.Code)
 	}

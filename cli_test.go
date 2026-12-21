@@ -17,6 +17,7 @@ func TestRun(t *testing.T) {
 		want string
 	}{
 		{"help", []string{"--help"}, 0, "-no-open"},
+		{"licenses", []string{"-licenses"}, 0, "Third-party notices for mermaid"},
 		{"version", []string{"-version"}, 0, "mdserve "},
 		{"unknown flag", []string{"-oops"}, 2, "-oops"},
 		{"negative port", []string{"-port=-1"}, 2, "65535"},
@@ -58,5 +59,15 @@ func TestPreviewFile(t *testing.T) {
 	}
 	if _, err := previewFile(text); err == nil {
 		t.Fatal("accepted a text file")
+	}
+}
+
+func TestHiddenInput(t *testing.T) {
+	name := filepath.Join(t.TempDir(), ".private.md")
+	if err := os.WriteFile(name, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := previewFile(name); err == nil || !strings.Contains(err.Error(), "hidden") {
+		t.Errorf("expected hidden file diagnostic, got %v", err)
 	}
 }

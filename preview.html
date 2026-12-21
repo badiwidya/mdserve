@@ -1,27 +1,16 @@
 <!doctype html>
 <html>
 <head>
-<title>Markdown Renderer</title>
-<link rel="stylesheet" href="/_mdserve/assets/github-markdown{{ .ThemeSuffix }}.css" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ .Title }} · mdserve</title>
+<link rel="stylesheet" href="/_mdserve/assets/github-markdown{{ .ThemeSuffix }}.css">
 <style>
-	body {
-		padding: 2rem;
-	}
-
+	body { margin: auto; max-width: 980px; padding: clamp(1rem, 4vw, 2.5rem); }
+	.markdown-body pre[hidden] { display: none; }
 	{{ .InjectedCSS }}
 </style>
-<script>
-	const pageVersion = {{ .Version }};
-	setInterval(() => {
-		fetch("/ping")
-			.then(r => r.text())
-			.then(version => {
-				if (version !== pageVersion) {
-					location.reload();
-				}
-			});
-	}, 1000);
-</script>
+<script defer src="/_mdserve/preview.js" data-version="{{ .Version }}"></script>
 <script defer src="/_mdserve/diagrams.js" data-theme="{{ .ThemeSuffix }}"></script>
 </head>
 <body>

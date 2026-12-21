@@ -19,7 +19,24 @@ func main() {
 }
 
 func serve(file string, app *appState, port int, noOpen bool, stdout, stderr io.Writer) error {
+	root, err := os.OpenRoot(filepath.Dir(file))
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	app.root = root
 	app.mdEngine = initMarkdownEngine()
+	watcher, err := watchFile(file, func() {
+		if err := app.reload(file); err != nil {
+			_, _ = fmt.Fprintln(stderr, "mdserve:", err)
+		}
+	})
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "mdserve: live reload unavailable: %v\n", err)
+	} else {
+		defer func() { _ = watcher.Close() }()
+	}
+
 	if err := app.reload(file); err != nil {
 		return err
 	}
@@ -34,29 +51,26 @@ func serve(file string, app *appState, port int, noOpen bool, stdout, stderr io.
 
 	app.allowedHost = listener.Addr().String()
 
-	watcher, err := watchFile(file, func() {
-		if err := app.reload(file); err != nil {
-			fmt.Fprintln(stderr, "mdserve:", err)
-		}
-	})
-	if err != nil {
-		fmt.Fprintf(stderr, "mdserve: live reload unavailable: %v\n", err)
-	} else {
-		defer watcher.Close()
-	}
-
 	url := "http://" + app.allowedHost
-	fmt.Fprintln(stdout, url)
-	fmt.Fprintf(stderr, "Previewing %q. Press Ctrl+C to stop.\n", file)
+	_, _ = fmt.Fprintln(stdout, url)
+	_, _ = fmt.Fprintf(stderr, "Previewing %q. Press Ctrl+C to stop.\n", file)
 	if !noOpen {
 		go func() {
 			if err := openBrowser(url); err != nil {
-				fmt.Fprintf(stderr, "mdserve: could not open browser (%v). Visit %s\n", err, url)
+				_, _ = fmt.Fprintf(stderr, "mdserve: could not open browser (%v). Visit %s\n", err, url)
 			}
 		}()
 	}
 
-	return http.Serve(listener, app.handler(filepath.Dir(file)))
+	server := &http.Server{
+		Handler:           app.handler(),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    16 << 10,
+	}
+	return server.Serve(listener)
 }
 
 func watchFile(path string, onChange func()) (*fsnotify.Watcher, error) {
@@ -68,7 +82,7 @@ func watchFile(path string, onChange func()) (*fsnotify.Watcher, error) {
 	// Editors often replace the file on save, invalidating a watch on the file itself.
 	path = filepath.Clean(path)
 	if err := watcher.Add(filepath.Dir(path)); err != nil {
-		watcher.Close()
+		_ = watcher.Close()
 		return nil, err
 	}
 
@@ -89,7 +103,7 @@ func watchFile(path string, onChange func()) (*fsnotify.Watcher, error) {
 				if !ok {
 					return
 				}
-				fmt.Fprintf(os.Stderr, "watch error: %v\n", err)
+				_, _ = fmt.Fprintf(os.Stderr, "watch error: %v\n", err)
 			}
 		}
 	}()
