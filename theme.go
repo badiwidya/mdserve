@@ -1,12 +1,9 @@
 package main
 
 import (
-	"bytes"
+	_ "embed"
 	"fmt"
 	"html/template"
-
-	chromahtml "github.com/alecthomas/chroma/v2/formatters/html"
-	"github.com/alecthomas/chroma/v2/styles"
 )
 
 func resolveTheme(prefTheme string) (template.CSS, string, error) {
@@ -19,13 +16,12 @@ body { color: #f0f6fc; background-color: #0d1117; }
 
 	switch prefTheme {
 	case "light":
-		return template.CSS(light + getChromaCSS("github")), "-light", nil
+		return template.CSS(light + lightHighlight), "-light", nil
 	case "dark":
-		return template.CSS(dark + getChromaCSS("github-dark")), "-dark", nil
+		return template.CSS(dark + darkHighlight), "-dark", nil
 	case "auto":
-		// Chroma omits inherited colors, so neither palette can be global.
-		lightCSS := light + getChromaCSS("github")
-		darkCSS := dark + getChromaCSS("github-dark")
+		lightCSS := light + lightHighlight
+		darkCSS := dark + darkHighlight
 		css := fmt.Sprintf(`@media (prefers-color-scheme: light) {
 %s
 }
@@ -38,14 +34,8 @@ body { color: #f0f6fc; background-color: #0d1117; }
 	}
 }
 
-func getChromaCSS(themeName string) string {
-	style := styles.Get(themeName)
-	if style == nil {
-		style = styles.Fallback
-	}
+//go:embed assets/highlight-github.min.css
+var lightHighlight string
 
-	formatter := chromahtml.New(chromahtml.WithClasses(true))
-	var buf bytes.Buffer
-	formatter.WriteCSS(&buf, style)
-	return buf.String()
-}
+//go:embed assets/highlight-github-dark.min.css
+var darkHighlight string
