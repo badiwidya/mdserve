@@ -1,8 +1,8 @@
 package main
 
 import (
-	"flag"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -22,67 +22,46 @@ import (
 )
 
 func main() {
-	prefTheme := flag.String("theme", "auto", "Set the Markdown preview theme")
-	flag.Usage = func() {
-		fmt.Fprintln(flag.CommandLine.Output(), "Usage: mdserve [-theme=auto|light|dark] <file.md>")
-		flag.PrintDefaults()
-	}
-	flag.Parse()
-
-	if flag.NArg() != 1 {
-		flag.Usage()
-		os.Exit(1)
-	}
-
-	file := flag.Arg(0)
-	if filepath.Ext(file) != ".md" {
-		fmt.Fprintf(os.Stderr, "Error: '%s' is not a markdown file.\n", file)
-		os.Exit(1)
-	}
-
-	if err := serve(file, *prefTheme); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 
-func serve(file, theme string) error {
-	injectedCSS, themeSuffix, err := resolveTheme(theme)
-	if err != nil {
-		return err
-	}
-	app := &appState{
-		themeSuffix: themeSuffix,
-		injectedCSS: injectedCSS,
-		mdEngine:    initMarkdownEngine(),
-	}
-
+func serve(file string, app *appState, port int, noOpen bool, stdout, stderr io.Writer) error {
+	app.mdEngine = initMarkdownEngine()
 	if err := app.reload(file); err != nil {
 		return err
 	}
 
-	listener, err := net.Listen("tcp", "127.0.0.1:6942")
+	listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
 	if err != nil {
-		return fmt.Errorf("failed to start preview server: %w", err)
+		if port != 0 {
+			return fmt.Errorf("start preview server: %w (try -port=0 for a free port)", err)
+		}
+		return fmt.Errorf("start preview server: %w", err)
 	}
+
+	app.allowedHost = listener.Addr().String()
 
 	watcher, err := watchFile(file, func() {
 		if err := app.reload(file); err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(stderr, "mdserve:", err)
 		}
 	})
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "failed to watch file: %v\n", err)
+		fmt.Fprintf(stderr, "mdserve: live reload unavailable: %v\n", err)
 	} else {
 		defer watcher.Close()
 	}
 
-	url := "http://" + listener.Addr().String()
-
-	fmt.Printf("Markdown served on %s\n", url)
-	fmt.Println("CTRL + C to quit...")
-
-	openBrowser(url)
+	url := "http://" + app.allowedHost
+	fmt.Fprintln(stdout, url)
+	fmt.Fprintf(stderr, "Previewing %q. Press Ctrl+C to stop.\n", file)
+	if !noOpen {
+		go func() {
+			if err := openBrowser(url); err != nil {
+				fmt.Fprintf(stderr, "mdserve: could not open browser (%v). Visit %s\n", err, url)
+			}
+		}()
+	}
 
 	return http.Serve(listener, app.handler(filepath.Dir(file)))
 }
@@ -144,7 +123,7 @@ func watchFile(path string, onChange func()) (*fsnotify.Watcher, error) {
 	return watcher, nil
 }
 
-func openBrowser(url string) {
+func openBrowser(url string) error {
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "darwin":
@@ -154,5 +133,5 @@ func openBrowser(url string) {
 	default:
 		cmd = exec.Command("xdg-open", url)
 	}
-	cmd.Start()
+	return cmd.Run()
 }
