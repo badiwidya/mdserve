@@ -80,12 +80,14 @@ func (a *appState) renderPage(content []byte, name, version string) ([]byte, err
 		Version     string
 		InjectedCSS template.CSS
 		ThemeSuffix string
+		ImageHint   bool
 	}{
 		Title:       name,
 		Content:     template.HTML(body.String()),
 		Version:     version,
 		InjectedCSS: a.injectedCSS,
 		ThemeSuffix: a.themeSuffix,
+		ImageHint:   !a.remoteImages && bytes.Contains(body.Bytes(), []byte("<img ")),
 	})
 	return page.Bytes(), err
 }

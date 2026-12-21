@@ -20,6 +20,7 @@ type serverOptions struct {
 func (opts *serverOptions) registerFlags(flags *flag.FlagSet) {
 	flags.IntVar(&opts.port, "port", 6419, "listen on this loopback port (0 picks a free port)")
 	flags.BoolVar(&opts.remoteImages, "remote-images", false, "allow the browser to load remote HTTP and HTTPS images")
+	flags.BoolVar(&opts.remoteImages, "r", false, "short for -remote-images")
 	flags.BoolVar(&opts.open, "open", false, "open the preview in your default browser")
 }
 

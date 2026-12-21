@@ -17,6 +17,8 @@ func TestServerOptions(t *testing.T) {
 	}{
 		{"defaults", nil, serverOptions{port: 6419}},
 		{"remote images", []string{"-remote-images"}, serverOptions{port: 6419, remoteImages: true}},
+		{"short remote images", []string{"-r"}, serverOptions{port: 6419, remoteImages: true}},
+		{"disable remote images", []string{"-remote-images", "-r=false"}, serverOptions{port: 6419}},
 		{"open browser", []string{"-open"}, serverOptions{port: 6419, open: true}},
 		{"free port", []string{"-port=0"}, serverOptions{port: 0}},
 		{"custom port", []string{"-port", "9000"}, serverOptions{port: 9000}},

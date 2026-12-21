@@ -64,6 +64,32 @@ func TestPreviewReload(t *testing.T) {
 	}
 }
 
+func TestRemoteImageHint(t *testing.T) {
+	app := testApp(t, t.TempDir())
+	for _, tc := range []struct {
+		markdown string
+		enabled  bool
+		wantHint bool
+	}{
+		{"![Sky](https://example.org/sky.png)", false, true},
+		{`<img src="//example.org/sky.png">`, false, true},
+		{"![Sky](https://example.org/sky.png)", true, false},
+		{`<img src="//example.org/sky.png">`, true, false},
+		{"No images", false, false},
+	} {
+		app.remoteImages = tc.enabled
+		page, err := app.renderPage([]byte(tc.markdown), "notes.md", "1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, marker := range []string{`<template id="remote-image">`, "<code>-r</code>", "<code>-remote-images</code>"} {
+			if strings.Contains(string(page), marker) != tc.wantHint {
+				t.Errorf("markdown %q, remote images %t: expected %q present = %t", tc.markdown, tc.enabled, marker, tc.wantHint)
+			}
+		}
+	}
+}
+
 func TestMermaidImageBounds(t *testing.T) {
 	// A narrow class diagram with width="100%" otherwise fills the article
 	// and can become several screens tall.
