@@ -9,7 +9,7 @@ import (
 	"github.com/alecthomas/chroma/v2/styles"
 )
 
-func resolveTheme(prefTheme string) (template.CSS, string) {
+func resolveTheme(prefTheme string) (template.CSS, string, error) {
 	const light = `:root { color-scheme: light; }
 body { color: #1f2328; background-color: #ffffff; }
 `
@@ -19,10 +19,10 @@ body { color: #f0f6fc; background-color: #0d1117; }
 
 	switch prefTheme {
 	case "light":
-		return template.CSS(light + getChromaCSS("github")), "-light"
+		return template.CSS(light + getChromaCSS("github")), "-light", nil
 	case "dark":
-		return template.CSS(dark + getChromaCSS("github-dark")), "-dark"
-	default:
+		return template.CSS(dark + getChromaCSS("github-dark")), "-dark", nil
+	case "auto":
 		// Chroma omits inherited colors, so neither palette can be global.
 		lightCSS := light + getChromaCSS("github")
 		darkCSS := dark + getChromaCSS("github-dark")
@@ -32,7 +32,9 @@ body { color: #f0f6fc; background-color: #0d1117; }
 @media (prefers-color-scheme: dark) {
 %s
 }`, lightCSS, darkCSS)
-		return template.CSS(css), ""
+		return template.CSS(css), "", nil
+	default:
+		return "", "", fmt.Errorf("invalid theme %q: expected auto, light, or dark", prefTheme)
 	}
 }
 

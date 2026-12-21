@@ -22,11 +22,15 @@ import (
 )
 
 func main() {
-	prefTheme := flag.String("theme", "system", "Set markdown preview theme (light|dark|system)")
+	prefTheme := flag.String("theme", "auto", "Set the Markdown preview theme")
+	flag.Usage = func() {
+		fmt.Fprintln(flag.CommandLine.Output(), "Usage: mdserve [-theme=auto|light|dark] <file.md>")
+		flag.PrintDefaults()
+	}
 	flag.Parse()
 
 	if flag.NArg() != 1 {
-		fmt.Println("USAGE: mdserve [-theme=light|dark] [markdown file]")
+		flag.Usage()
 		os.Exit(1)
 	}
 
@@ -43,7 +47,10 @@ func main() {
 }
 
 func serve(file, theme string) error {
-	injectedCSS, themeSuffix := resolveTheme(theme)
+	injectedCSS, themeSuffix, err := resolveTheme(theme)
+	if err != nil {
+		return err
+	}
 	app := &appState{
 		themeSuffix: themeSuffix,
 		injectedCSS: injectedCSS,

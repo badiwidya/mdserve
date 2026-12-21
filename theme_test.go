@@ -6,6 +6,15 @@ import (
 	"testing"
 )
 
+func themeCSS(t *testing.T, theme string) string {
+	t.Helper()
+	css, _, err := resolveTheme(theme)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(css)
+}
+
 func TestThemeFallbackColors(t *testing.T) {
 	for _, tc := range []struct {
 		theme string
@@ -14,8 +23,7 @@ func TestThemeFallbackColors(t *testing.T) {
 		{"light", "body { color: #1f2328; background-color: #ffffff; }"},
 		{"dark", "body { color: #f0f6fc; background-color: #0d1117; }"},
 	} {
-		css, _ := resolveTheme(tc.theme)
-		got := strings.Join(strings.Fields(string(css)), " ")
+		got := strings.Join(strings.Fields(themeCSS(t, tc.theme)), " ")
 		if !strings.Contains(got, tc.body) {
 			t.Errorf("%s theme missing fallback colors: want %s", tc.theme, tc.body)
 		}
@@ -23,15 +31,17 @@ func TestThemeFallbackColors(t *testing.T) {
 }
 
 func TestAutomaticThemeScopesBothPalettes(t *testing.T) {
-	light, _ := resolveTheme("light")
-	dark, _ := resolveTheme("dark")
-	want := "@media (prefers-color-scheme: light) { " + string(light) + " } " +
-		"@media (prefers-color-scheme: dark) { " + string(dark) + " }"
+	want := "@media (prefers-color-scheme: light) { " + themeCSS(t, "light") + " } " +
+		"@media (prefers-color-scheme: dark) { " + themeCSS(t, "dark") + " }"
+	if !slices.Equal(strings.Fields(themeCSS(t, "auto")), strings.Fields(want)) {
+		t.Error("auto theme must scope each palette to its own color scheme")
+	}
+}
 
-	for _, theme := range []string{"system", "auto"} {
-		css, _ := resolveTheme(theme)
-		if !slices.Equal(strings.Fields(string(css)), strings.Fields(want)) {
-			t.Errorf("%s theme must scope each palette to its own color scheme", theme)
+func TestRejectInvalidThemes(t *testing.T) {
+	for _, theme := range []string{"system", "unknown", ""} {
+		if _, _, err := resolveTheme(theme); err == nil {
+			t.Errorf("expected an error for theme %q", theme)
 		}
 	}
 }
